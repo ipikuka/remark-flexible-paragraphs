@@ -164,6 +164,9 @@ type PartiallyRequiredFlexibleParagraphOptions = Prettify<
 export const REGEX = /([~=])(:)?([a-z0-9]*\|?[a-z0-9]*)?(:)?>\s*/;
 export const REGEX_GLOBAL = /([~=])(:)?([a-z0-9]*\|?[a-z0-9]*)?(:)?>\s*/g;
 
+// the backslash of an escaped bare marker, "\=>" or "\~>" in the text, "\\=>" or "\\~>" in markdown
+const REGEX_ESCAPE = /\\(?=[~=]>)/g;
+
 /**
  *
  * This plugin turns a paragraph into a flexible paragraph or splits it as a flexible paragraph,
@@ -301,13 +304,54 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
     let isTarget = false;
 
     visit(node, "text", (textNode) => {
-      if (!REGEX.test(textNode.value)) return;
+      if (!getMatches(textNode.value).length) return;
 
       isTarget = true;
       return EXIT;
     });
 
     return isTarget;
+  }
+
+  /**
+   *
+   * checks whether the match is a bare marker, "=>" or "~>", escaped with a backslash;
+   * the markers with a classification or an alignment are never escaped
+   *
+   */
+  function isEscaped(match: RegExpExecArray, value: string): boolean {
+    const [, , left, classes, right] = match;
+
+    return !left && !classes && !right && value[match.index - 1] === "\\";
+  }
+
+  /**
+   *
+   * returns the matches of the markers in the value, except the escaped bare markers
+   *
+   */
+  function getMatches(value: string): RegExpExecArray[] {
+    return Array.from(value.matchAll(REGEX_GLOBAL)).filter((match) => !isEscaped(match, value));
+  }
+
+  /**
+   *
+   * removes the backslash of the escaped bare markers
+   *
+   */
+  function unescape(value: string): string {
+    return value.replace(REGEX_ESCAPE, "");
+  }
+
+  /**
+   *
+   * removes the backslash of the escaped bare markers in the text nodes of the node
+   *
+   */
+  function unescapeTexts(node: Paragraph | PhrasingContent): void {
+    visit(node, "text", (textNode) => {
+      textNode.value = unescape(textNode.value);
+    });
   }
 
   /**
@@ -409,7 +453,11 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
 
     const isTarget = checkIsTarget(node);
 
-    if (!isTarget) return;
+    if (!isTarget) {
+      // the paragraph may have escaped bare markers only
+      unescapeTexts(node);
+      return;
+    }
 
     const nodes: Array<Paragraph | Wrapper> = [];
     const phrasesMatrix: PhrasingContent[][] = [[]];
@@ -419,6 +467,7 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
     // traverse the paragraph looking for the markers
     for (const phrasingContent of node.children) {
       if (!isTextNode(phrasingContent)) {
+        unescapeTexts(phrasingContent);
         phrasesMatrix[matrixIndex] = insert(phrasesMatrix[matrixIndex], phrasingContent);
       } else {
         const value = phrasingContent.value;
@@ -426,9 +475,10 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
         // console.log("value: ", JSON.stringify(value));
         // console.log(Array.from(value.matchAll(REGEX_GLOBAL), (m) => m[0]));
 
-        const matches = Array.from(value.matchAll(REGEX_GLOBAL));
+        const matches = getMatches(value);
 
         if (!matches.length) {
+          phrasingContent.value = unescape(value);
           phrasesMatrix[matrixIndex] = insert(phrasesMatrix[matrixIndex], phrasingContent);
         } else {
           for (let idx = 0; idx < matches.length; idx++) {
@@ -440,7 +490,7 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
 
             // if it is the first match but the marker index is not first
             if (idx === 0 && mIndex !== 0) {
-              const textValue = value.substring(0, mIndex);
+              const textValue = unescape(value.substring(0, mIndex));
 
               // classic V8 coverage false negative
               /* v8 ignore next -- @preserve */
@@ -453,12 +503,13 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
             // do not increase matrixIndex if the marker is in the first phrase in the beginning
             if (idx !== 0 || mIndex !== 0) matrixIndex++;
 
-            const textValue =
+            const textValue = unescape(
               idx === matches.length - 1
                 ? // if it is the last match
                   value.slice(mIndex + mLength)
                 : // if it is NOT the last match
-                  value.substring(mIndex + mLength, matches[idx + 1].index);
+                  value.substring(mIndex + mLength, matches[idx + 1].index),
+            );
 
             if (textValue) {
               const text = u("text", textValue) as Text;

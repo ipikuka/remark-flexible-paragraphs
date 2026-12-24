@@ -160,6 +160,22 @@ Without **`remark-flexible-paragraphs`**, you’d get:
 =f2c|> center-aligned and classified as "framed", "type-2" and "caution" in a wrapper
 ```
 
+## Escaping the bare markers
+
+The markers work anywhere in the text, so a bare `=>` or `~>`, like an arrow in `x => y`, splits the paragraph. To write a bare marker as text, escape it with a double backslash (`\\`):
+
+```markdown
+x \\=> y and a \\~> b
+```
+
+will produce:
+
+```html
+<p>x => y and a ~> b</p>
+```
+
+Only the bare markers `=>` and `~>` can be escaped. The markers with a classification or an alignment, like `~w|>`, are never written by accident, so they are never escaped; to show them as text, use inline code, like `` `~w|>` ``.
+
 ## Options
 
 All options are **optional** and have **default values**.
