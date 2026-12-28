@@ -527,8 +527,14 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
       }
     }
 
+    // there is nothing but the markers, the paragraph stays as it is written
+    if (!phrasesMatrix.some((phrasingContents) => phrasingContents.length)) return;
+
     // clean the newline and spaces at the last phrases (if Text) of each flexible paragraph
     phrasesMatrix.forEach((phrasingContents) => {
+      // the first marker may have no content, like in "~> => text"
+      if (!phrasingContents.length) return;
+
       const lastPhrase = phrasingContents[phrasingContents.length - 1];
       if (lastPhrase.type === "text") {
         lastPhrase.value = lastPhrase.value.replace(/[\s\r\n]+$/, "");
@@ -537,6 +543,8 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
 
     // construct the flexible paragraphs whether in a wrapper or not
     phrasesMatrix.forEach((phrasingContents, i) => {
+      if (!phrasingContents.length) return;
+
       const paragraph = flexibleNodes[i]
         ? constructParagraph(
             phrasingContents,
