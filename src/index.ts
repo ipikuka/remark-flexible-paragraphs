@@ -500,8 +500,8 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
               }
             }
 
-            // do not increase matrixIndex if the marker is in the first phrase in the beginning
-            if (idx !== 0 || mIndex !== 0) matrixIndex++;
+            // do not increase matrixIndex if there is nothing before the marker in the paragraph
+            if (phrasesMatrix[matrixIndex]?.length || flexibleNodes[matrixIndex]) matrixIndex++;
 
             const textValue = unescape(
               idx === matches.length - 1
@@ -526,6 +526,11 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
         }
       }
     }
+
+    // remove the line break just before a marker, it is not needed since the paragraph is split there
+    phrasesMatrix.forEach((phrasingContents) => {
+      if (phrasingContents.at(-1)?.type === "break") phrasingContents.pop();
+    });
 
     // there is nothing but the markers, the paragraph stays as it is written
     if (!phrasesMatrix.some((phrasingContents) => phrasingContents.length)) return;
