@@ -1,4 +1,4 @@
-import { visit, EXIT, type Visitor, type VisitorResult } from "unist-util-visit";
+import { SKIP, visit, EXIT, type Visitor, type VisitorResult } from "unist-util-visit";
 import type { Plugin, Transformer } from "unified";
 import type { Data, Node, Paragraph, Parent, PhrasingContent, Root, Text } from "mdast";
 import { u } from "unist-builder";
@@ -575,6 +575,9 @@ export const plugin: Plugin<[FlexibleParagraphOptions?], Root> = (options) => {
     /* v8 ignore next -- @preserve */
     if (nodes.length) {
       parent.children.splice(index, 1, ...nodes);
+
+      // do not visit the new nodes, otherwise an unescaped "=>" in them would be a marker
+      return [SKIP, index + nodes.length];
     }
   };
 
